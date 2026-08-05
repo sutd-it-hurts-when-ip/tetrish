@@ -1,0 +1,11 @@
+*.log
+__pycache__/
+.DS_Store
+.pytest*/
+.vscode/
+archive/
+bin/
+desktop.ini
+tests/unit/bin
+tests/integration/bin
+tetrish
