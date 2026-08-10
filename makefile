@@ -24,6 +24,21 @@ MAIN_EXEC = tetrish
 
 CFLAGS = -I$(INC_DIR) -Wall -Wextra
 
+# Game / Tetrisu
+GAME_SRC_ROOT = ./source
+GAME_LIBTETRISBRAIN_DIR = $(GAME_SRC_ROOT)/libtetrisbrain
+GAME_TETRISU_DIR = $(GAME_SRC_ROOT)/tetrisu
+GAME_INC_DIR = ./includes/game
+
+LIBTETRISBRAIN_SOURCES = $(wildcard $(GAME_LIBTETRISBRAIN_DIR)/*.c)
+TETRISU_SOURCES = $(wildcard $(GAME_TETRISU_DIR)/*.c)
+TETRISU_EXEC = $(BIN_DIR)/tetrisu
+
+GAME_CFLAGS = -I$(GAME_INC_DIR) -Wall -Wextra
+
+# ncurses is required for tetrisu input/render.
+TETRISU_LIBS = -lncurses
+
 # ----------------------------------------------------------------------
 # Test infrastructure
 # ----------------------------------------------------------------------
@@ -43,7 +58,7 @@ TEST_CFLAGS = -I$(INC_DIR) -I$(UNITY_DIR) -Wall -Wextra
 # Build targets
 # ----------------------------------------------------------------------
 
-all: $(SYSTEM_PROGRAM_BINS) $(MAIN_EXEC)
+all: $(SYSTEM_PROGRAM_BINS) $(MAIN_EXEC) $(TETRISU_EXEC)
 
 $(BIN_DIR)/%: $(SRC_DIR)/%.c $(LIB_SOURCES)
 	@mkdir -p $(BIN_DIR)
@@ -51,6 +66,10 @@ $(BIN_DIR)/%: $(SRC_DIR)/%.c $(LIB_SOURCES)
 
 $(MAIN_EXEC): $(MAIN_SOURCES)
 	$(CC) $(CFLAGS) $^ -o $@
+
+$(TETRISU_EXEC): $(LIBTETRISBRAIN_SOURCES) $(TETRISU_SOURCES)
+	@mkdir -p $(BIN_DIR)
+	$(CC) $(GAME_CFLAGS) $^ -o $@ $(TETRISU_LIBS)
 
 # ----------------------------------------------------------------------
 # Test targets
@@ -95,7 +114,7 @@ ai-unit-tests:
 	@bash ./scripts/gen_unit_tests.sh $(MODULE)
 
 clean:
-	rm -f $(SYSTEM_PROGRAM_BINS) $(MAIN_EXEC)
+	rm -f $(SYSTEM_PROGRAM_BINS) $(MAIN_EXEC) $(TETRISU_EXEC)
 	rm -rf $(UNIT_BIN_DIR)
 
 .PHONY: all clean unit integration test ai-unit-tests
