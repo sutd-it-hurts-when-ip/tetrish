@@ -1,0 +1,18 @@
+#ifndef LOG_MQ_H
+#define LOG_MQ_H
+
+#include <errno.h>
+#include <fcntl.h>
+#include <mqueue.h>
+#include <sys/types.h>
+
+#define LOG_MQ_MAXMSG 10
+#define LOG_MQ_MSGSIZE 4096
+
+int close_log_mq(mqd_t mq);
+mqd_t open_log_mq_reader(void);
+mqd_t open_log_mq_writer(void);
+ssize_t read_log_mq(mqd_t mq, char *buffer, unsigned int *prio);
+int unlink_log_mq_reader(void);
+
+#endif
