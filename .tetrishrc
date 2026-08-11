@@ -1,4 +1,5 @@
 PATH=/usr/bin:/bin
+LOG=log/tetris.log
 
 clear
 help
