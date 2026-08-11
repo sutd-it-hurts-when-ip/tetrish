@@ -36,7 +36,7 @@ static sigset_t build_signal_block(void);
 static int create_signalfd(void);
 static const char *get_level_name(log_level_t level);
 static void handle_drops(log_record_t record);
-static void handle_message(mqd_t mqfd);
+static int handle_message(mqd_t mqfd);
 static void handle_signal(int sigfd);
 static void write_log_line(log_level_t level, const char *msg);
 
@@ -249,8 +249,10 @@ static void handle_drops(log_record_t record) {
 
 /**
  * Process and handle messages from message queue.
+ * 
+ * Returns 1 if message processed, 0 if queue empty, else -1.
  */
-static void handle_message(mqd_t mqfd) {
+static int handle_message(mqd_t mqfd) {
 
     unsigned char buffer[LOG_MQ_MSGSIZE];
     int len;
@@ -270,9 +272,16 @@ static void handle_message(mqd_t mqfd) {
     n = read_log_mq(mqfd, (char *) buffer, &prio);
     if (n == -1) {
 
+        // handle empty queue
+        if (errno == EAGAIN) {
+
+            return 0;
+
+        }
+
         write_log_line(LOG_ERROR, "failed to receive message from message queue");
 
-        return;
+        return -1;
 
     }
 
@@ -281,7 +290,7 @@ static void handle_message(mqd_t mqfd) {
 
         write_log_line(LOG_ERROR, "received message has invalid message size");
 
-        return;
+        return -1;
 
     }
 
@@ -296,7 +305,7 @@ static void handle_message(mqd_t mqfd) {
 
         write_log_line(LOG_ERROR, "received message has invalid signature");
 
-        return;
+        return 1;
 
     }
 
@@ -305,7 +314,7 @@ static void handle_message(mqd_t mqfd) {
 
         write_log_line(LOG_ERROR, "received message has invalid version");
 
-        return;
+        return 1;
 
     }
 
@@ -343,7 +352,7 @@ static void handle_message(mqd_t mqfd) {
         get_level_name(record.level), msg_buffer);
     if (len < 0) {
 
-        return;
+        return 1;
 
     }
 
@@ -356,6 +365,9 @@ static void handle_message(mqd_t mqfd) {
 
     // write to log file
     write(logfd, line, len);
+
+
+    return 1;
 
 }
 
@@ -519,6 +531,7 @@ static void write_log_line(log_level_t level, const char *msg) {
 int main(void) {
 
     mqd_t mqfd;
+    int n;
     struct pollfd pfds[PFDS_COUNT];
     int sigfd = -1;
     int tfd = -1;
@@ -608,8 +621,6 @@ int main(void) {
     // loop until terminated by signal
     while(stay_alive) {
 
-        int n;
-
 
         /* ===== POLLING ===== */
 
@@ -668,6 +679,17 @@ int main(void) {
 
 
     /* ===== SHUTDOWN ===== */
+
+    // drain message queue
+    for (int i = 0; i < LOG_MQ_MAXMSG; i++) {
+
+        if (handle_message(mqfd) != 1) {
+
+            break;
+
+        }
+
+    }
 
     unlink(PID_PATH);
 
