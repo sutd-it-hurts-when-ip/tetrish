@@ -115,6 +115,48 @@ static sigset_t build_signal_block(void) {
 
 
 /**
+ * Create log directory if not already existing. Must be called only after build_log_path() has run.
+ *
+ * Returns 0 on success, else -1.
+ */
+static int create_log_dir(void) {
+
+    char *dir;
+    char path_buffer[PATH_MAX];
+
+
+    // guard against empty LOG_PATH
+    if (LOG_PATH[0] == '\0') {
+
+        fprintf(stderr, 
+            "[!] tetrislogd: LOG_PATH not set\n");
+        return -1;
+
+    }
+
+    // copy over LOG_PATH to buffer in case dirname() modifies argument
+    snprintf(path_buffer, sizeof(path_buffer), "%s", LOG_PATH);
+    
+    // get log directory
+    dir = dirname(path_buffer);
+
+    // make log directory if not already existing
+    if (mkdir(dir, 0750) == -1 && errno != EEXIST) {
+
+        fprintf(stderr, 
+            "[!] tetrislogd: failed to create log directory '%s' (%s)\n", dir, 
+            strerror(errno));
+        return -1;
+
+    }
+
+
+    return 0;
+
+}
+
+
+/**
  * Convert signals to signal file descriptor to be polled and handled in event loop. Handles 
  * SIGHUP, SIGINT, and SIGTERM.
  * 
@@ -539,8 +581,8 @@ int main(void) {
 
     /* ===== LOG PATH ===== */
 
-    // build log file path and store in LOG_PATH global variable
-    if (build_log_path() == -1) {
+    // build log file path, store in LOG_PATH global variable, and create log directory
+    if (build_log_path() == -1 || create_log_dir()) {
 
         return EXIT_FAILURE;
 
@@ -695,6 +737,7 @@ int main(void) {
 
     close(sigfd);
     close(tfd);
+    close(logfd);
 
     if (close_log_mq(mqfd) == -1) {
 
