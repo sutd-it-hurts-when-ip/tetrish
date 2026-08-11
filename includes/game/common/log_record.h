@@ -19,8 +19,9 @@ typedef struct {
     uint16_t version;
     uint8_t level;
     uint64_t timestamp_s;
-    uint32_t timestamp_ns;
     uint32_t pid;
+    uint32_t sequence;
+    uint32_t drops;
     uint16_t msg_len;
     char msg[LOG_RECORD_MAXMSG];
 } log_record_t;
