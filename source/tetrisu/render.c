@@ -72,38 +72,6 @@ static int color_pair_for_piece(uint8_t cell)
 	return 0;
 }
 
-static int snapshot_piece_fits(const tb_snapshot_t *snap, uint8_t type, uint8_t rot, int col, int row)
-{
-	const tb_cell_t *cells = get_piece_cells((tb_piece_type_t)type, rot);
-	for (int i = 0; i < 4; i++)
-	{
-		int rr = row + cells[i].row;
-		int cc = col + cells[i].col;
-
-		if (rr > 19) return 0;
-		if (cc < 0 || cc > 9) return 0;
-		if (rr >= 0 && snap->board[rr][cc] != 0) return 0;
-	}
-
-	return 1;
-}
-
-static int snapshot_ghost_row(const tb_snapshot_t *snap)
-{
-	int row = snap->current.row;
-	while (snapshot_piece_fits(
-		snap,
-		snap->current.type,
-		snap->current.rotation,
-		snap->current.col,
-		row + 1))
-	{
-		row++;
-	}
-
-	return row;
-}
-
 void tetrisu_render_snapshot(const tb_snapshot_t *snap)
 {
 	if (!snap) return;
@@ -122,13 +90,12 @@ void tetrisu_render_snapshot(const tb_snapshot_t *snap)
 
 	if (snap->current.type >= TB_PIECE_I && snap->current.type <= TB_PIECE_L)
 	{
-		int ghost_row = snapshot_ghost_row(snap);
 		const tb_cell_t *cells = get_piece_cells((tb_piece_type_t)snap->current.type, snap->current.rotation);
 
 		for (int i = 0; i < 4; i++)
 		{
-			int rr = ghost_row + cells[i].row;
-			int cc = snap->current.col + cells[i].col;
+			int rr = snap->ghost.row + cells[i].row;
+			int cc = snap->ghost.col + cells[i].col;
 			if (rr >= 0 && rr < 20 && cc >= 0 && cc < 10 && frame[rr][cc] == 0)
 			{
 				ghost_mask[rr][cc] = 1;

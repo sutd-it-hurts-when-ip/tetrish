@@ -89,6 +89,7 @@ void tb_tick(tb_game_t *g);
 void tb_apply_input(tb_game_t *g, tb_input_t input);
 void tb_apply_garbage(tb_game_t *g, int rows);
 void tb_snapshot(const tb_game_t *g, tb_snapshot_t *out);
+void tb_peek_next_pieces(const tb_game_t *g, uint8_t out[3]);
 
 int tb_piece_fits(const tb_game_t *g, tb_piece_type_t type, int rot, int col, int row);
 int tb_ghost_row(const tb_game_t *g);

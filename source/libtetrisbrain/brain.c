@@ -11,10 +11,12 @@ extern int clear_lines(tb_game_t *g);
 extern void update_score(tb_game_t *g, int lines_cleared);
 extern void update_gravity(tb_game_t *g);
 
-static uint32_t rand_next(uint32_t *state)
+uint32_t rand_next(uint32_t *state)
 {
+    if (!state) return 0;
+
     // xorshift algorithm for deterministic & fast rng
-    uint32_t x = *state;
+    uint32_t x = (*state != 0) ? *state : 12345u;
     x ^= x << 13;
     x ^= x >> 17;
     x ^= x << 5;
@@ -69,6 +71,22 @@ static tb_piece_type_t draw_from_bag(tb_game_t *g)
     g->bag_pos++;
 
     return out;
+}
+
+void tb_peek_next_pieces(const tb_game_t *g, uint8_t out[3])
+{
+    if (!out) return;
+
+    for (int i = 0; i < 3; i++) {
+        out[i] = (uint8_t)TB_PIECE_NONE;
+    }
+    if (!g) return;
+
+    // Copy state so preview generation never mutates the live game.
+    tb_game_t preview = *g;
+    for (int i = 0; i < 3; i++) {
+        out[i] = (uint8_t)draw_from_bag(&preview);
+    }
 }
 // summon tetrominoe
 static void spawn_piece(tb_game_t *g)

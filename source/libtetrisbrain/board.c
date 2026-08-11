@@ -1,9 +1,9 @@
 #include "tetrisbrain.h"
-#include <stdlib.h>
 #include <string.h>
 #include <stdbool.h>
 
 extern const tb_cell_t *get_piece_cells(tb_piece_type_t type, int rot);
+extern uint32_t rand_next(uint32_t *state);
 
 // ensure game struct empty at the start
 // set a deterministic seed (so we can test same seq. of pieces)
@@ -46,8 +46,21 @@ void tb_snapshot(const tb_game_t *g, tb_snapshot_t *out)
     // we set row and col as signed integers as pieces can be above the board.
     out->current.col = (int8_t)g->current_col;
     out->current.row = (int8_t)g->current_row;
+
+    // include ghost in snapshot so renderer/network consumers don't recalculate game logic differently.
+    // this keeps libtetrisbrain as the single source of truth for where the piece would land.
+    if (g->current_type >= TB_PIECE_I && g->current_type <= TB_PIECE_L) {
+        out->ghost.type = (uint8_t)g->current_type;
+        out->ghost.rotation = (uint8_t)g->current_rot;
+        out->ghost.col = (int8_t)g->current_col;
+        out->ghost.row = (int8_t)tb_ghost_row(g);
+    }
+
     out->hold.type = (uint8_t)g->hold_type;
     out->can_hold = (uint8_t)g->can_hold;
+    // expose next queue from engine state too, for same reason as ghost.
+    // callers (ui, replay, net sync) should read this directly instead of rebuilding bag previews themselves.
+    tb_peek_next_pieces(g, out->next_pieces);
 }
 
 // collision detection
@@ -189,6 +202,7 @@ void update_gravity(tb_game_t *g)
 void tb_apply_garbage(tb_game_t *g, int rows)
 {
     if (!g || rows <= 0) return; // quick check
+    if (rows > 20) rows = 20;
 
     // shift board up by rows
     // top-down is fine this time since we're shifting up.
@@ -203,9 +217,8 @@ void tb_apply_garbage(tb_game_t *g, int rows)
     // fill bottom rows with garbage
     for (int r = 20 - rows; r < 20; r++)
     {
-        // maybe implement our own random generator later so we can reproduce bugs / deterministic.
-        // temp
-        int garbage_col = rand() % 10; // random column to leave empty
+        // deterministic hole placement so multiplayer clients stay in sync.
+        int garbage_col = (int)(rand_next(&g->rand_state) % 10u);
         for (int c = 0; c < 10; c++)
         {
             g->board[r][c] = (c == garbage_col) ? 0 : TB_PIECE_GARBAGE;

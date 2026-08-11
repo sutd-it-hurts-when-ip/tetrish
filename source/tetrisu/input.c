@@ -19,7 +19,7 @@ tb_input_t tetrisu_map_key(int ch)
 
 		// rotation
 		case 'w': return TB_INPUT_ROTATE_CW;
-		case 'q': return TB_INPUT_ROTATE_CCW;
+		case 'z': return TB_INPUT_ROTATE_CCW;
 
 		// action
 		case ' ': return TB_INPUT_HARD_DROP;
@@ -29,10 +29,11 @@ tb_input_t tetrisu_map_key(int ch)
 	}
 }
 
-int tetrisu_read_input(tb_input_t *out)
+int tetrisu_read_input(tb_input_t *out, int *should_quit)
 {
-	if (!out) return 0;
+	if (!out || !should_quit) return 0;
 	*out = TB_INPUT_NONE;
+	*should_quit = 0;
 
 	int ch = getch();
 	if (ch == ERR) return 1;
@@ -54,8 +55,11 @@ int tetrisu_read_input(tb_input_t *out)
 		return 1;
 	}
 
-	// quit policy is owned by input layer.
-	if (tolower((unsigned char)ch) == 'x') return 0;
+	// emit quit as explicit control signal; loop policy lives in main.
+	if (tolower((unsigned char)ch) == 'q') {
+		*should_quit = 1;
+		return 1;
+	}
 
 	*out = tetrisu_map_key(ch);
 	return 1;

@@ -51,8 +51,10 @@ UNIT_BIN_DIR = $(UNIT_DIR)/bin
 
 UNIT_SOURCES = $(wildcard $(UNIT_DIR)/test_*.c)
 UNIT_BINS = $(UNIT_SOURCES:$(UNIT_DIR)/%.c=$(UNIT_BIN_DIR)/%)
+GAME_UNIT_BIN = $(UNIT_BIN_DIR)/test_tetrisbrain
 
 TEST_CFLAGS = -I$(INC_DIR) -I$(UNITY_DIR) -Wall -Wextra
+GAME_TEST_CFLAGS = -I$(GAME_INC_DIR) -I$(UNITY_DIR) -Wall -Wextra
 
 # ----------------------------------------------------------------------
 # Build targets
@@ -79,10 +81,14 @@ $(UNIT_BIN_DIR)/test_%: $(UNIT_DIR)/test_%.c $(UNITY_DIR)/unity.c $(LIB_SOURCES)
 	@mkdir -p $(UNIT_BIN_DIR)
 	$(CC) $(TEST_CFLAGS) $^ $(EXTRA_SRC) -o $@
 
-unit: $(UNIT_BINS)
+$(GAME_UNIT_BIN): $(UNIT_DIR)/test_tetrisbrain.c $(UNITY_DIR)/unity.c $(LIBTETRISBRAIN_SOURCES)
+	@mkdir -p $(UNIT_BIN_DIR)
+	$(CC) $(GAME_TEST_CFLAGS) $^ -o $@
+
+unit: $(UNIT_BINS) $(GAME_UNIT_BIN)
 	@echo "==> Running unit tests"
 	@pass=0; fail=0; \
-	for t in $(UNIT_BINS); do \
+	for t in $(UNIT_BINS) $(GAME_UNIT_BIN); do \
 	  echo "--- $$t ---"; \
 	  if $$t; then pass=$$((pass+1)); else fail=$$((fail+1)); fi; \
 	done; \
