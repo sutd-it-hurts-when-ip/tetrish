@@ -1,16 +1,15 @@
 #include "libs/rc_parser.h"
+#include "rc.h"
 #include "shell.h"
 
 
+/**
+ * Parse and execute .tetrishrc file.
+ */
 void run_rc(void) {
 
-    // store line read
     char line[MAX_LINE];
-
-    // store rc
     FILE *rc;
-
-    // store rc file path
     char rc_path[PATH_MAX];
 
 
@@ -35,8 +34,8 @@ void run_rc(void) {
     // loop through each line in rc
     while (fgets(line, sizeof(line), rc) != NULL) {
 
-        // store command or 'PATH=' value
         const char *value;
+
 
         // remove trailing new-line character
         line[strcspn(line, "\n")] = '\0';
@@ -53,10 +52,11 @@ void run_rc(void) {
 
                 break;
 
-            case RC_LINE_PATH:
+            case RC_LINE_ENV:
 
-                // set PATH environment variable
-                setenv("PATH", value, 1);
+                // set environment variable
+                line[value - line] = '\0';
+                setenv(line, value + 1, 1);
                 break;
 
         }

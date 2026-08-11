@@ -32,17 +32,17 @@ static void test_whitespace_only_is_empty(void) {
 
 static void test_simple_path_line(void) {
     const char *v = NULL;
-    TEST_ASSERT_EQUAL_INT(RC_LINE_PATH, classify_rc_line("PATH=/usr/bin:/bin", &v));
+    TEST_ASSERT_EQUAL_INT(RC_LINE_ENV, classify_rc_line("PATH=/usr/bin:/bin", &v));
     TEST_ASSERT_NOT_NULL(v);
-    TEST_ASSERT_EQUAL_STRING("/usr/bin:/bin", v);
+    TEST_ASSERT_EQUAL_STRING("/usr/bin:/bin", v + 1);
 }
 
 static void test_path_with_empty_value(void) {
     /* "PATH=" with nothing after is still a PATH line, value is empty string. */
     const char *v = NULL;
-    TEST_ASSERT_EQUAL_INT(RC_LINE_PATH, classify_rc_line("PATH=", &v));
+    TEST_ASSERT_EQUAL_INT(RC_LINE_ENV, classify_rc_line("PATH=", &v));
     TEST_ASSERT_NOT_NULL(v);
-    TEST_ASSERT_EQUAL_STRING("", v);
+    TEST_ASSERT_EQUAL_STRING("", v + 1);
 }
 
 static void test_pathetic_is_not_a_path_line(void) {
