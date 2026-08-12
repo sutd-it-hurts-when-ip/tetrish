@@ -4,6 +4,7 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <mqueue.h>
+#include <stddef.h>
 #include <sys/types.h>
 
 #define LOG_MQ_MAXMSG 10
@@ -20,5 +21,6 @@ mqd_t open_log_mq_reader(void);
 mqd_t open_log_mq_writer(void);
 ssize_t read_log_mq(mqd_t mq, char *buffer, unsigned int *prio);
 int unlink_log_mq_reader(void);
+int write_log_mq(mqd_t mq, const char *buffer, size_t len, unsigned int prio);
 
 #endif
