@@ -2,6 +2,10 @@
 #define LOG_RECORD_H
 
 #include <stdint.h>
+#include <stdio.h>
+#include <string.h>
+#include <time.h>
+#include <unistd.h>
 
 #define LOG_RECORD_MAXMSG 256
 #define LOG_RECORD_SIGNATURE 0x544Cu
@@ -25,5 +29,8 @@ typedef struct {
     uint16_t msg_len;
     char msg[LOG_RECORD_MAXMSG];
 } log_record_t;
+
+void build_log_record(log_record_t *record, log_level_t level, uint32_t sequence, uint32_t drops, 
+    const char *msg);
 
 #endif
