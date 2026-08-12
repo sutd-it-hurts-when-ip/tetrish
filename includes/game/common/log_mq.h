@@ -9,6 +9,12 @@
 #define LOG_MQ_MAXMSG 10
 #define LOG_MQ_MSGSIZE 4096
 
+typedef enum {
+    LOG_PRIO_LOW = 0,
+    LOG_PRIO_HIGH = 1,
+    LOG_MQ_PRIO_COUNT
+} log_mq_prio_t;
+
 int close_log_mq(mqd_t mq);
 mqd_t open_log_mq_reader(void);
 mqd_t open_log_mq_writer(void);

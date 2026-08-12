@@ -1,7 +1,3 @@
-#include "common/daemon.h"
-#include "common/log_mq.h"
-#include "common/log_record.h"
-#include "common/project_dir.h"
 #include "tetrislogd.h"
 
 
@@ -22,8 +18,8 @@ char LOG_PATH[PATH_MAX];
 const char *PID_PATH = "/tmp/tetrislogd.pid";
 const char *WORK_DIR = "/";
 
-uint32_t last_drops;
-uint32_t last_sequence;
+uint32_t last_drops[LOG_MQ_PRIO_COUNT];
+uint32_t last_sequence[LOG_MQ_PRIO_COUNT];
 int stay_alive = 1;
 static uint32_t interval_producer;
 static uint32_t interval_total;
@@ -35,7 +31,7 @@ static int build_log_path(void);
 static sigset_t build_signal_block(void);
 static int create_signalfd(void);
 static const char *get_level_name(log_level_t level);
-static void handle_drops(log_record_t record);
+static void handle_drops(log_record_t record, unsigned int prio);
 static int handle_message(mqd_t mqfd);
 static void handle_signal(int sigfd);
 static void write_log_line(log_level_t level, const char *msg);
@@ -250,26 +246,26 @@ static const char *get_level_name(log_level_t level) {
 /**
  * Account for drops and log drops summary.
  */
-static void handle_drops(log_record_t record) {
+static void handle_drops(log_record_t record, unsigned int prio) {
 
     uint32_t producer;
     uint32_t total;
 
 
     // check for count reset since last record
-    if (record.drops < last_drops || record.sequence <= last_sequence) {
+    if (record.drops < last_drops[prio] || record.sequence <= last_sequence[prio]) {
 
         // reset last counts
-        last_drops = 0;
-        last_sequence = 0;
+        last_drops[prio] = 0;
+        last_sequence[prio] = 0;
 
     }
 
     // records dropped by producer
-    producer = record.drops - last_drops;
+    producer = record.drops - last_drops[prio];
 
     // sequence incrementing by more than 1 means records lost by consumer
-    total = record.sequence > 0 ? record.sequence - last_sequence - 1 : 0;
+    total = record.sequence > 0 ? record.sequence - last_sequence[prio] - 1 : 0;
 
     // guard against producer somehow miscounting drops
     if (producer > total) {
@@ -283,8 +279,8 @@ static void handle_drops(log_record_t record) {
     interval_total += total;
 
     // update counts
-    last_drops = record.drops;
-    last_sequence = record.sequence;
+    last_drops[prio] = record.drops;
+    last_sequence[prio] = record.sequence;
 
 }
 
@@ -360,6 +356,15 @@ static int handle_message(mqd_t mqfd) {
 
     }
 
+    // validate priority
+    if (prio >= LOG_MQ_PRIO_COUNT) {
+
+        write_log_line(LOG_ERROR, "received message has invalid priority");
+
+        return 1;
+
+    }
+
     // handle truncation
     len = record.msg_len > LOG_RECORD_MAXMSG ? LOG_RECORD_MAXMSG : record.msg_len;
 
@@ -371,7 +376,7 @@ static int handle_message(mqd_t mqfd) {
     /* ===== DROPS ACCOUNTING ===== */
 
     // delegate to helper function for drops accounting
-    handle_drops(record);
+    handle_drops(record, prio);
 
 
     /* ===== TIMESTAMP ===== */
