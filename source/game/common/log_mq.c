@@ -108,3 +108,27 @@ int unlink_log_mq_reader(void) {
     return mq_unlink(LOGD_NAME);
 
 }
+
+
+/**
+ * Send one record to logs message queue.
+ *
+ * Returns 0 on success, else -1.
+ */
+int write_log_mq(mqd_t mq, const char *buffer, size_t len, unsigned int prio) {
+
+    int n;
+
+
+    // send one record to message queue
+    // retry if interrupted by signal
+    do {
+
+        n = mq_send(mq, buffer, len, prio);
+
+    } while (n == -1 && errno == EINTR);
+
+
+    return n;
+
+}
