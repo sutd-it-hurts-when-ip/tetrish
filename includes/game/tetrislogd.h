@@ -18,4 +18,9 @@
 #include <sys/types.h>
 #include <time.h>
 
+#include "common/daemon.h"
+#include "common/log_mq.h"
+#include "common/log_record.h"
+#include "common/project_dir.h"
+
 #endif
