@@ -14,7 +14,7 @@
 
 static int logfd;
 
-char LOG_PATH[PATH_MAX];
+char log_path[PATH_MAX];
 const char *PID_PATH = "/tmp/tetrislogd.pid";
 const char *WORK_DIR = "/";
 
@@ -29,11 +29,15 @@ static uint32_t interval_total;
 
 static int build_log_path(void);
 static sigset_t build_signal_block(void);
+static int create_log_dir(void);
 static int create_signalfd(void);
+static int create_timerfd(void);
 static const char *get_level_name(log_level_t level);
-static void handle_drops(log_record_t record, unsigned int prio);
+static producer_slot_t *get_producer_slot(pid_t pid);
+static void handle_drops(log_record_t record, unsigned int prio, producer_slot_t *producer);
 static int handle_message(mqd_t mqfd);
 static void handle_signal(int sigfd);
+static void handle_timer(int tfd);
 static void write_log_line(log_level_t level, const char *msg);
 
 
@@ -47,8 +51,8 @@ static void write_log_line(log_level_t level, const char *msg);
  */
 static int build_log_path(void) {
 
+    config_t config;
     size_t len;
-    const char *LOG;
     char *project_dir;
 
 
@@ -61,18 +65,13 @@ static int build_log_path(void) {
 
     }
 
-    // get value of LOG environment variable
-    LOG = getenv("LOG");
-    if (LOG == NULL) {
-
-        fprintf(stderr, "[!] tetrislogd: LOG environment variable not set\n");
-        return -1;
-
-    }
+    // load config to get LOG_PATH environment variable
+    load_config(&config);
 
     // build log path from project directory and LOG environment variable
-    len = snprintf(LOG_PATH, sizeof(LOG_PATH), "%s/%s", project_dir, LOG);
-    if (len >= sizeof(LOG_PATH)) {
+    len = snprintf(log_path, sizeof(log_path), "%s/%s", project_dir, 
+        config.log_path);
+    if (len >= sizeof(log_path)) {
 
         fprintf(stderr, "[!] tetrislogd: LOG environment variable too long\n");
         return -1;
@@ -122,7 +121,7 @@ static int create_log_dir(void) {
 
 
     // guard against empty LOG_PATH
-    if (LOG_PATH[0] == '\0') {
+    if (log_path[0] == '\0') {
 
         fprintf(stderr, 
             "[!] tetrislogd: LOG_PATH not set\n");
@@ -131,7 +130,7 @@ static int create_log_dir(void) {
     }
 
     // copy over LOG_PATH to buffer in case dirname() modifies argument
-    snprintf(path_buffer, sizeof(path_buffer), "%s", LOG_PATH);
+    snprintf(path_buffer, sizeof(path_buffer), "%s", log_path);
     
     // get log directory
     dir = dirname(path_buffer);
@@ -441,7 +440,7 @@ static void handle_signal(int sigfd) {
 
 
                 // open new log file
-                fd = open(LOG_PATH, O_WRONLY | O_CREAT | O_APPEND, 0640);
+                fd = open(log_path, O_WRONLY | O_CREAT | O_APPEND, 0640);
                 if (fd == -1) {
 
                     write_log_line(LOG_ERROR, 
@@ -650,7 +649,7 @@ int main(void) {
     /* ===== LOG FILE ===== */
 
     // open log file
-    logfd = open(LOG_PATH, O_WRONLY | O_CREAT | O_APPEND, 0640);
+    logfd = open(log_path, O_WRONLY | O_CREAT | O_APPEND, 0640);
     if (logfd == -1) {
 
         send_daemon_status(errno);
