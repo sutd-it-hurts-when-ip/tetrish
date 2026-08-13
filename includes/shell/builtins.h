@@ -23,6 +23,7 @@ int builtin_env(char **cmd);
 int builtin_exit(char **cmd);
 int builtin_help(char **cmd);
 int builtin_setenv(char** cmd);
+int builtin_tetris_up(char **cmd);
 int builtin_unsetenv(char **cmd);
 int builtin_usage(char **cmd);
 

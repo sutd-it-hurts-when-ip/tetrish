@@ -10,6 +10,7 @@ static const builtin builtins[] = {
     { "exit", "Exits the shell.", "exit", builtin_exit },
     { "help", "List all builtin commands in the shell.", "help", builtin_help },
     { "setenv", "Sets or modifies an environment variable for this shell session.", "setenv <key>=<value>", builtin_setenv },
+    { "tetris-up", "Launches tetrislogd then tetrisd.", "tetris-up", builtin_tetris_up },
     { "unsetenv", "Removes an environment variable from the shell.", "unsetenv <key>", builtin_unsetenv },
     { "usage", "Provides a brief usage guide for the shell and its built-in command.", "usage <built-in>", builtin_usage }
 };

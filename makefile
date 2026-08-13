@@ -25,19 +25,32 @@ MAIN_EXEC = tetrish
 CFLAGS = -I$(INC_DIR) -Wall -Wextra
 
 # Game / Tetrisu
-GAME_SRC_ROOT = ./source
+GAME_SRC_ROOT = ./source/game
 GAME_LIBTETRISBRAIN_DIR = $(GAME_SRC_ROOT)/libtetrisbrain
 GAME_TETRISU_DIR = $(GAME_SRC_ROOT)/tetrisu
-GAME_INC_DIR = ./includes/game
+TETRISU_INC_DIR = ./includes/game/tetrisu
+LIBTETRISBRAIN_INC_DIR = ./includes/game/libtetrisbrain
 
 LIBTETRISBRAIN_SOURCES = $(wildcard $(GAME_LIBTETRISBRAIN_DIR)/*.c)
 TETRISU_SOURCES = $(wildcard $(GAME_TETRISU_DIR)/*.c)
 TETRISU_EXEC = $(BIN_DIR)/tetrisu
 
-GAME_CFLAGS = -I$(GAME_INC_DIR) -Wall -Wextra
+GAME_CFLAGS = -I$(TETRISU_INC_DIR) -I$(LIBTETRISBRAIN_INC_DIR) -Wall -Wextra
 
 # ncurses is required for tetrisu input/render.
 TETRISU_LIBS = -lncurses
+
+# Game / Daemons
+GAME_COMMON_DIR = $(GAME_SRC_ROOT)/common
+GAME_DAEMON_INC_DIR = ./includes/game
+
+GAME_COMMON_SOURCES = $(wildcard $(GAME_COMMON_DIR)/*.c)
+TETRISD_SOURCES = $(GAME_SRC_ROOT)/tetrisd.c $(GAME_COMMON_SOURCES)
+TETRISLOGD_SOURCES = $(GAME_SRC_ROOT)/tetrislogd.c $(GAME_COMMON_SOURCES)
+TETRISD_EXEC = $(BIN_DIR)/tetrisd
+TETRISLOGD_EXEC = $(BIN_DIR)/tetrislogd
+
+GAME_DAEMON_CFLAGS = -I$(GAME_DAEMON_INC_DIR) -Wall -Wextra
 
 # ----------------------------------------------------------------------
 # Test infrastructure
@@ -54,13 +67,13 @@ UNIT_BINS = $(UNIT_SOURCES:$(UNIT_DIR)/%.c=$(UNIT_BIN_DIR)/%)
 GAME_UNIT_BIN = $(UNIT_BIN_DIR)/test_tetrisbrain
 
 TEST_CFLAGS = -I$(INC_DIR) -I$(UNITY_DIR) -Wall -Wextra
-GAME_TEST_CFLAGS = -I$(GAME_INC_DIR) -I$(UNITY_DIR) -Wall -Wextra
+GAME_TEST_CFLAGS = -I$(TETRISU_INC_DIR) -I$(LIBTETRISBRAIN_INC_DIR) -I$(UNITY_DIR) -Wall -Wextra
 
 # ----------------------------------------------------------------------
 # Build targets
 # ----------------------------------------------------------------------
 
-all: $(SYSTEM_PROGRAM_BINS) $(MAIN_EXEC) $(TETRISU_EXEC)
+all: $(SYSTEM_PROGRAM_BINS) $(MAIN_EXEC) $(TETRISU_EXEC) $(TETRISD_EXEC) $(TETRISLOGD_EXEC)
 
 $(BIN_DIR)/%: $(SRC_DIR)/%.c $(LIB_SOURCES)
 	@mkdir -p $(BIN_DIR)
@@ -72,6 +85,14 @@ $(MAIN_EXEC): $(MAIN_SOURCES)
 $(TETRISU_EXEC): $(LIBTETRISBRAIN_SOURCES) $(TETRISU_SOURCES)
 	@mkdir -p $(BIN_DIR)
 	$(CC) $(GAME_CFLAGS) $^ -o $@ $(TETRISU_LIBS)
+
+$(TETRISD_EXEC): $(TETRISD_SOURCES)
+	@mkdir -p $(BIN_DIR)
+	$(CC) $(GAME_DAEMON_CFLAGS) $^ -o $@
+
+$(TETRISLOGD_EXEC): $(TETRISLOGD_SOURCES)
+	@mkdir -p $(BIN_DIR)
+	$(CC) $(GAME_DAEMON_CFLAGS) $^ -o $@
 
 # ----------------------------------------------------------------------
 # Test targets
@@ -120,7 +141,7 @@ ai-unit-tests:
 	@bash ./scripts/gen_unit_tests.sh $(MODULE)
 
 clean:
-	rm -f $(SYSTEM_PROGRAM_BINS) $(MAIN_EXEC) $(TETRISU_EXEC)
+	rm -f $(SYSTEM_PROGRAM_BINS) $(MAIN_EXEC) $(TETRISU_EXEC) $(TETRISD_EXEC) $(TETRISLOGD_EXEC)
 	rm -rf $(UNIT_BIN_DIR)
 
 .PHONY: all clean unit integration test ai-unit-tests

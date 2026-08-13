@@ -1,6 +1,10 @@
+-D_GNU_SOURCE
+-Iincludes/game
+-Iincludes/game/common
+-Iincludes/game/tetrisu
+-Iincludes/game/libtetrisbrain
 -Iincludes/shell
 -Iincludes/shell/libs
 -Wall
 -Wextra
 -std=c11
--I/opt/homebrew/opt/openssl@3/include
