@@ -4,25 +4,36 @@
 #define DROPS_SUMMARY_INTERVAL 30
 #define SPAWN_TIMEOUT 5
 
+#define MAX_PRODUCERS 64
+
 #define PFD_MQ 0
 #define PFD_SIGNAL 1
 #define PFD_TIMER 2
 #define PFDS_COUNT 3
 
+typedef struct {
+    pid_t pid;
+    uint32_t last_drops[LOG_MQ_PRIO_COUNT];
+    uint32_t last_sequence[LOG_MQ_PRIO_COUNT];
+    uint32_t last_use;
+} producer_slot_t;
+
 
 /* ===== GLOBAL VARIABLES ===== */
 
+static uint32_t interval_producer;
+static uint32_t interval_total;
+static uint64_t lru_clock;
+
 static int logfd;
+
+static producer_slot_t producers[MAX_PRODUCERS];
 
 char log_path[PATH_MAX];
 const char *PID_PATH = "/tmp/tetrislogd.pid";
 const char *WORK_DIR = "/";
 
-uint32_t last_drops[LOG_MQ_PRIO_COUNT];
-uint32_t last_sequence[LOG_MQ_PRIO_COUNT];
 int stay_alive = 1;
-static uint32_t interval_producer;
-static uint32_t interval_total;
 
 
 /* ===== HELPER PROTOTYPES ===== */
@@ -243,28 +254,76 @@ static const char *get_level_name(log_level_t level) {
 
 
 /**
+ * Get producer slot for pid.
+ *
+ * Returns producer slot of matching pid found if any, else allocates producer slot.
+ */
+static producer_slot_t *get_producer_slot(pid_t pid) {
+
+    producer_slot_t *empty_slot = NULL;
+    producer_slot_t *found_slot;
+    producer_slot_t *lru_slot = &producers[0];
+
+
+    // scan through all producers
+    for (int i = 0; i < MAX_PRODUCERS; i++) {
+
+        // producer slot of matching pid found
+        if (producers[i].pid == pid) {
+
+            return &producers[i];
+
+        }
+
+        // first empty producer slot found
+        if (producers[i].pid == 0 && empty_slot == NULL) {
+
+            empty_slot = &producers[i];
+
+        }
+
+        // lower last_use producer slot found
+        if (producers[i].last_use < lru_slot->last_use) {
+
+            lru_slot = &producers[i];
+
+        }
+
+    }
+
+    // get empty slot if any, else evict by lowest LRU
+    found_slot = empty_slot ? empty_slot : lru_slot;
+    found_slot->pid = pid;
+    
+
+    return found_slot;
+
+}
+
+
+/**
  * Account for drops and log drops summary.
  */
-static void handle_drops(log_record_t record, unsigned int prio) {
+static void handle_drops(log_record_t record, unsigned int prio, producer_slot_t *p_slot) {
 
     uint32_t producer;
     uint32_t total;
 
 
     // check for count reset since last record
-    if (record.drops < last_drops[prio] || record.sequence <= last_sequence[prio]) {
+    if (record.drops < p_slot->last_drops[prio] || record.sequence <= p_slot->last_sequence[prio]) {
 
         // reset last counts
-        last_drops[prio] = 0;
-        last_sequence[prio] = 0;
+        p_slot->last_drops[prio] = 0;
+        p_slot->last_sequence[prio] = 0;
 
     }
 
     // records dropped by producer
-    producer = record.drops - last_drops[prio];
+    producer = record.drops - p_slot->last_drops[prio];
 
     // sequence incrementing by more than 1 means records lost by consumer
-    total = record.sequence > 0 ? record.sequence - last_sequence[prio] - 1 : 0;
+    total = record.sequence > 0 ? record.sequence - p_slot->last_sequence[prio] - 1 : 0;
 
     // guard against producer somehow miscounting drops
     if (producer > total) {
@@ -278,8 +337,8 @@ static void handle_drops(log_record_t record, unsigned int prio) {
     interval_total += total;
 
     // update counts
-    last_drops[prio] = record.drops;
-    last_sequence[prio] = record.sequence;
+    p_slot->last_drops[prio] = record.drops;
+    p_slot->last_sequence[prio] = record.sequence;
 
 }
 
@@ -296,6 +355,7 @@ static int handle_message(mqd_t mqfd) {
     char line[LOG_RECORD_MAXMSG + 64];
     char msg_buffer[LOG_RECORD_MAXMSG + 1];
     ssize_t n;
+    producer_slot_t *p_slot;
     unsigned int prio;
     log_record_t record;
     char timestamp[32];
@@ -374,8 +434,14 @@ static int handle_message(mqd_t mqfd) {
 
     /* ===== DROPS ACCOUNTING ===== */
 
+    // get producer slot of record pid
+    p_slot = get_producer_slot(record.pid);
+
+    // update producer slot last use
+    p_slot->last_use = ++lru_clock;
+
     // delegate to helper function for drops accounting
-    handle_drops(record, prio);
+    handle_drops(record, prio, p_slot);
 
 
     /* ===== TIMESTAMP ===== */
