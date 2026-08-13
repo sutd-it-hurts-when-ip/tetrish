@@ -45,12 +45,12 @@ GAME_COMMON_DIR = $(GAME_SRC_ROOT)/common
 GAME_DAEMON_INC_DIR = ./includes/game
 
 GAME_COMMON_SOURCES = $(wildcard $(GAME_COMMON_DIR)/*.c)
-TETRISD_SOURCES = $(GAME_SRC_ROOT)/tetrisd.c $(GAME_COMMON_SOURCES)
+TETRISD_SOURCES = $(GAME_SRC_ROOT)/tetrisd.c $(GAME_SRC_ROOT)/room_worker.c $(GAME_COMMON_SOURCES) $(LIBTETRISBRAIN_SOURCES)
 TETRISLOGD_SOURCES = $(GAME_SRC_ROOT)/tetrislogd.c $(GAME_COMMON_SOURCES)
 TETRISD_EXEC = $(BIN_DIR)/tetrisd
 TETRISLOGD_EXEC = $(BIN_DIR)/tetrislogd
 
-GAME_DAEMON_CFLAGS = -I$(GAME_DAEMON_INC_DIR) -Wall -Wextra
+GAME_DAEMON_CFLAGS = -I$(GAME_DAEMON_INC_DIR) -I$(LIBTETRISBRAIN_INC_DIR) -Wall -Wextra
 
 # ----------------------------------------------------------------------
 # Test infrastructure

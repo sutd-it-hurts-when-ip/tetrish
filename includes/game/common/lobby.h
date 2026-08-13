@@ -7,7 +7,7 @@
 #include <sys/mman.h>
 #include <unistd.h>
 
-#include "common/room_worker.h"
+#include "room_worker.h"
 
 typedef struct {
     _Atomic uint32_t room_id;
