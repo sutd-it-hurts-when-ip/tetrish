@@ -10,7 +10,7 @@
 static const tb_cell_t PIECE_CELLS[8][4][4] = { // 8 pieces, 4 rotations, 4 blocks per tetromino, one tb_cell_t per block
     // garbage. zero initalize the whole [4][4], so its valid.
     {
-        {0},
+        { {0, 0} },
     },
     // I
     {
