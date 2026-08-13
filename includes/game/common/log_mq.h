@@ -3,9 +3,12 @@
 
 #include <errno.h>
 #include <fcntl.h>
+#include <limits.h>
 #include <mqueue.h>
 #include <stddef.h>
 #include <sys/types.h>
+
+#include "common/config.h"
 
 #define LOG_MQ_MAXMSG 10
 #define LOG_MQ_MSGSIZE 4096

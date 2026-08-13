@@ -1,7 +1,38 @@
 #include "common/log_mq.h"
 
 
-#define LOGD_NAME "/tetrislogd"
+/* ===== GLOBAL VARIABLES ===== */
+
+static char log_mq_name[PATH_MAX];
+
+
+/* ===== HELPER PROTOTYPES ===== */
+
+static char *get_log_mq_name(void);
+
+
+/* ===== HELPERS ===== */
+
+static char *get_log_mq_name(void) {
+
+    config_t config;
+
+
+    // return early if log_mq_name already cached
+    if (log_mq_name[0] != '\0') {
+
+        return log_mq_name;
+
+    }
+
+    // load config to get LOG_IPC environment variable
+    load_config(&config);
+    snprintf(log_mq_name, sizeof(log_mq_name), "%s", config.log_ipc);
+
+
+    return log_mq_name;
+
+}
 
 
 /* ===== FUNCTIONS ===== */
@@ -35,7 +66,8 @@ mqd_t open_log_mq_reader(void) {
 
     // create message queue if not already existing
     // existing message queue throws EEXIST
-    mq = mq_open(LOGD_NAME, O_RDONLY | O_CREAT | O_EXCL | O_NONBLOCK, 0600, &attr);
+    mq = mq_open(get_log_mq_name(), O_RDONLY | O_CREAT | O_EXCL | O_NONBLOCK, 0600, 
+        &attr);
     if (mq == -1) {
 
         // handle actual errors
@@ -46,7 +78,7 @@ mqd_t open_log_mq_reader(void) {
         }
 
         // check existing message queue for msgsize mismatch
-        mq = mq_open(LOGD_NAME, O_RDONLY | O_NONBLOCK);
+        mq = mq_open(get_log_mq_name(), O_RDONLY | O_NONBLOCK);
         if (mq == -1 || mq_getattr(mq, &attr) == -1 || 
             attr.mq_msgsize != LOG_MQ_MSGSIZE) {
 
@@ -69,7 +101,7 @@ mqd_t open_log_mq_reader(void) {
  */
 mqd_t open_log_mq_writer(void) {
 
-    return mq_open(LOGD_NAME, O_WRONLY | O_NONBLOCK);
+    return mq_open(get_log_mq_name(), O_WRONLY | O_NONBLOCK);
 
 }
 
@@ -105,7 +137,7 @@ ssize_t read_log_mq(mqd_t mq, char *buffer, unsigned int *prio) {
  */
 int unlink_log_mq_reader(void) {
 
-    return mq_unlink(LOGD_NAME);
+    return mq_unlink(get_log_mq_name());
 
 }
 
