@@ -1,0 +1,4 @@
+<text x="0" y="0">tick={{tick}} score={{score}} lines={{lines}} level={{level}} hold={{hold}} can_hold={{can_hold}}</text>
+<box x="0" y="1" w="12" h="22" />
+<widget type="grid" id="board" x="1" y="2" />
+<text x="0" y="23">a/d left right | arrows too | s soft | w cw | q ccw | space hard | c hold | x quit</text>
