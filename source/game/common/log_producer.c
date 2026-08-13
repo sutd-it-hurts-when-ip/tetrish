@@ -83,6 +83,32 @@ void reserve_log_record(log_record_t *record, log_level_t level, const char *msg
 
 
 /**
+ * Reset all drop counts and sequence numbers for producer.
+ */
+void reset_log_producer(void) {
+
+    // acquire mutex
+    pthread_mutex_lock(&accounting_lock);
+
+
+    /* ===== CRITICAL SECTION ===== */
+
+    // reset drops count and sequence number for all priorities
+    for (int i = 0; i < LOG_MQ_PRIO_COUNT; i++) {
+
+        drops[i] = 0;
+        sequence[i] = 0;
+
+    }
+
+
+    // release mutex
+    pthread_mutex_unlock(&accounting_lock);
+
+}
+
+
+/**
  * Send built and reserved logs record to logs message queue.
  *
  * Returns 0 on success, else -1.
