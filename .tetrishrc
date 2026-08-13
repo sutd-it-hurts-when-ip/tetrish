@@ -1,5 +1,10 @@
+CA_PATH=certs/ca.crt
+CERT_PATH=certs/server.crt
+KEY_PATH=certs/server.key
+LISTEN_PORT=6767
+LOG_IPC=/tetrislogd
+LOG_PATH=log/tetris.log
 PATH=/usr/bin:/bin
-LOG=log/tetris.log
 
 clear
 help
