@@ -14,6 +14,6 @@
 #include "common/lobby.h"
 #include "common/log_producer.h"
 #include "common/log_record.h"
-#include "common/room_worker.h"
+#include "room_worker.h"
 
 #endif

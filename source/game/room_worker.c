@@ -1,5 +1,6 @@
 #include "common/garbage.h"
-#include "common/room_worker.h"
+#include "room_worker.h"
+#include "tetrisbrain.h"
 
 
 #define PFD_MASTER 0
@@ -15,10 +16,10 @@
 
 static int create_signalfd(void);
 static int create_timerfd(void);
-static void handle_garbage(int inbox, uint32_t room_id);
+static void handle_garbage(int inbox, uint32_t room_id, tb_game_t *game);
 static void handle_master(int sock, uint32_t room_id);
 static int handle_signal(int sigfd, uint32_t room_id);
-static void handle_timer(int tfd, u_int32_t room_id);
+static int handle_timer(int tfd, uint32_t room_id, tb_game_t *game);
 static void room_worker_main(uint32_t room_id, int sock);
 
 
@@ -85,7 +86,7 @@ static int create_timerfd(void) {
 /**
  * Process and handle garbage events from room garbage inbox.
  */
-static void handle_garbage(int inbox, uint32_t room_id) {
+static void handle_garbage(int inbox, uint32_t room_id, tb_game_t *game) {
 
     garbage_event_t garbage;
     char msg[LOG_RECORD_MAXMSG];
@@ -103,7 +104,8 @@ static void handle_garbage(int inbox, uint32_t room_id) {
         garbage.from_room_id);
     emit_log(LOG_INFO, msg);
 
-    // TODO: apply garbage to game state via libtetrisbrain
+    // apply garbage lines to game state
+    tb_apply_garbage(game, (int) garbage.lines);
 
 }
 
@@ -182,7 +184,7 @@ static int handle_signal(int sigfd, uint32_t room_id) {
 /**
  * Process and handle timer expirations from timer file descriptor.
  */
-static void handle_timer(int tfd, uint32_t room_id) {
+static int handle_timer(int tfd, uint32_t room_id, tb_game_t *game) {
 
     uint64_t expirations;
     char msg[LOG_RECORD_MAXMSG];
@@ -197,11 +199,29 @@ static void handle_timer(int tfd, uint32_t room_id) {
             "tetrisd: room %u worker failed to read timer expirations", room_id);
         emit_log(LOG_ERROR, msg);
 
-        return;
+        return 1;
 
     }
 
-    // TODO: advance game state via libtetrisbrain
+    // advance game state once per missed tick
+    for (uint64_t i = 0; i < expirations; i++) {
+
+        tb_tick(game);
+
+    }
+
+    // stop room worker on game end
+    if (game->game_over) {
+
+        snprintf(msg, sizeof(msg), "tetrisd: room %u game over", room_id);
+        emit_log(LOG_INFO, msg);
+
+        return 0;
+
+    }
+
+
+    return 1;
 
 }
 
@@ -210,6 +230,7 @@ static void handle_timer(int tfd, uint32_t room_id) {
  */
 static void room_worker_main(uint32_t room_id, int sock) {
 
+    tb_game_t game;
     int garbage_inbox = -1;
     char msg[LOG_RECORD_MAXMSG];
     int n;
@@ -225,6 +246,9 @@ static void room_worker_main(uint32_t room_id, int sock) {
 
     // seed RNG for garbage routing using current timestamp and unique pid
     srand((unsigned) time(NULL) ^ (unsigned) getpid());
+
+    // initialise game
+    tb_game_init(&game, (unsigned) time(NULL) ^ (unsigned) getpid());
 
 
     /* ===== EVENT SOURCES ===== */
@@ -330,7 +354,7 @@ static void room_worker_main(uint32_t room_id, int sock) {
         if (pfds[PFD_TIMER].revents & POLLIN) {
 
             // delegate to helper function to handle timer
-            handle_timer(tfd, room_id);
+            stay_alive = handle_timer(tfd, room_id, &game);
 
         }
 
@@ -341,7 +365,7 @@ static void room_worker_main(uint32_t room_id, int sock) {
         if (pfds[PFD_GARBAGE].revents & POLLIN) {
 
             // delegate to helper function to handle garbage
-            handle_garbage(garbage_inbox, room_id);
+            handle_garbage(garbage_inbox, room_id, &game);
 
         }
 

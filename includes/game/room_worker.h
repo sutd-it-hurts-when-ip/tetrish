@@ -16,6 +16,7 @@
 #include "common/fd_pass.h"
 #include "common/log_producer.h"
 #include "common/log_record.h"
+#include "libtetrisbrain/tetrisbrain.h"
 
 typedef struct {
     uint32_t room_id;
