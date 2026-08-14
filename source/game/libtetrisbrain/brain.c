@@ -133,6 +133,12 @@ static void hard_drop_and_resolve(tb_game_t *g)
     spawn_piece(g);
 }
 
+static int piece_is_grounded(const tb_game_t *g)
+{
+    if (!g || g->game_over) return 0;
+    return !tb_piece_fits(g, g->current_type, g->current_rot, g->current_col, g->current_row + 1);
+}
+
 static int try_move(tb_game_t *g, int dcol, int drow)
 {
     // check
@@ -140,6 +146,7 @@ static int try_move(tb_game_t *g, int dcol, int drow)
 
     // calculate next pos
     int next_col = g->current_col + dcol;
+
     int next_row = g->current_row + drow;
 
     // check if next pos valid. If not, return 0 (invalid)
@@ -152,9 +159,12 @@ static int try_move(tb_game_t *g, int dcol, int drow)
     g->current_col = next_col;
     g->current_row = next_row;
 
-    // successful movement resets ground lock counter. But leads to infinite loop...
-    // need to fix this later.
-    g->lock_delay_counter = 0;
+    // Reset lock delay only if the piece is airborne after movement.
+    // If still grounded, keep current lock timer so stalling inputs cannot
+    // prevent lock forever.
+    if (!piece_is_grounded(g)) {
+        g->lock_delay_counter = 0;
+    }
     return 1;
 }
 
@@ -187,8 +197,10 @@ static int try_rotate(tb_game_t *g, int delta_rot)
         g->current_col = next_col;
         g->current_row = next_row;
 
-        // should we reset
-        g->lock_delay_counter = 0;
+        // Same anti-stall rule as movement: only reset when airborne.
+        if (!piece_is_grounded(g)) {
+            g->lock_delay_counter = 0;
+        }
         return 1;
     }
 
@@ -284,25 +296,38 @@ void tb_tick(tb_game_t *g)
         return;
     }
 
-    // gravity - separate tick counter. if sufficient time has elapsed, 
-    // continue the program
+    // gravity - separate tick counter controls auto-fall cadence.
+    // Lock delay is handled separately below so grounded pieces lock in frame time,
+    // not only on sparse gravity ticks.
     g->gravity_counter++;
-    if (g->gravity_counter < g->gravity_period) { return; }
-    g->gravity_counter = 0;
 
-    // rest of the code is executed if on gravity tick. Try to apply gravity by re-calling the
-    // movement API. If it passes, return. Else, means piece is grounded
-    if (try_move(g, 0, 1)) { return; }
+    if (g->gravity_counter >= g->gravity_period)
+    {
+        g->gravity_counter = 0;
 
-    // piece grounded. advance lock delay counter
+        // On gravity ticks, try to move down one row.
+        // If this succeeds, the piece is airborne and lock delay stays reset.
+        if (try_move(g, 0, 1)) { return; }
+    }
+
+    // at this point, either gravity hasn't acted, or piece is grounded.
+    // If there is still space below, piece is not grounded.
+    if (tb_piece_fits(g, g->current_type, g->current_rot, g->current_col, g->current_row + 1))
+    {
+        // piece isn't grounded, so reset lock delay counter.
+        g->lock_delay_counter = 0;
+        return;
+    }
+
+    // now we know piece is Grounded.
+    // Grounded: advance lock delay every frame.
     g->lock_delay_counter++;
     if (g->lock_delay_counter < g->lock_delay_max) { return; }
 
-    // lock delay counter exceeded. Lock piece, clear lines etc etc
+    // lock delay counter exceeded & piece grounded. Lock piece, clear lines etc etc
     lock_piece(g);
     int lines = clear_lines(g);
     update_score(g, lines);
     update_gravity(g);
     spawn_piece(g);
 }
-
