@@ -1,4 +1,6 @@
 #include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
 #include <signal.h>
 #include <ncurses.h>
 
@@ -112,6 +114,13 @@ static int runtime_should_continue(const tetrisu_runtime_t *runtime)
 	if (!runtime) return 0;
 	if (g_should_stop) return 0;
 
+	// in remote mode the server owns the game, so losing the session means there is nothing
+	// left to render or send input to.
+	if (runtime->backend_mode == TETRISU_BACKEND_REMOTE_AUTHORITATIVE &&
+	    !tetrisu_conn_is_open(&runtime->conn)) {
+		return 0;
+	}
+
 	// client loop should eventually depend on authoritative snapshot/backend state,
 	// not directly on the local fallback game object.
 	if (runtime->snapshot.game_over) return 0;
@@ -125,15 +134,29 @@ int main(void)
 	// cuts the game loop short, allows for graceful shutdown
 	(void)signal(SIGINT, handle_sigint);
 
+	// a dropped peer must surface as an error on write, not kill the client outright
+	(void)signal(SIGPIPE, SIG_IGN);
+
 	tetrisu_runtime_t runtime;
+
+	// zero the whole runtime up front. in remote mode the first snapshot arrives from the server,
+	// so runtime.snapshot is read by runtime_should_continue before anything has written to it.
+	memset(&runtime, 0, sizeof(runtime));
+
 	runtime.backend_mode = TETRISU_BACKEND_LOCAL_FALLBACK;
 
-	// conn represents network connection to server / brain. not yet implemented
-	// attempt to init connection
+	// conn owns the socket and the secure session
 	tetrisu_conn_init(&runtime.conn);
-	// attempt to open connection
-	if (!tetrisu_conn_open(&runtime.conn)) {
-		fputs("tetrisu: failed to open client connection\n", stderr);
+
+	// offline mode is opt-in, so a failed connection is reported loudly rather than silently
+	// degrading a networked demo into a single player game
+	if (getenv("TETRISH_OFFLINE") != NULL) {
+		puts("tetrisu: TETRISH_OFFLINE set, playing locally against libtetrisbrain");
+	} else if (tetrisu_conn_open(&runtime.conn)) {
+		runtime.backend_mode = TETRISU_BACKEND_REMOTE_AUTHORITATIVE;
+	} else {
+		fputs("tetrisu: could not reach the server. "
+		      "set TETRISH_OFFLINE=1 to play locally instead\n", stderr);
 		return 1;
 	}
 

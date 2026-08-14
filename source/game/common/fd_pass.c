@@ -6,7 +6,9 @@
 /**
  * Receive file descriptor rights from different process using SCM_RIGHTS.
  *
- * Returns 0 on success, else -1.
+ * Returns the number of payload bytes received on success, else -1. Callers need the count to know
+ * how much of the payload buffer is meaningful, since the payload is arbitrary bytes rather than a
+ * terminated string.
  */
 int receive_fd(int sock, int *fd, void *payload, size_t payload_len) {
 
@@ -41,9 +43,18 @@ int receive_fd(int sock, int *fd, void *payload, size_t payload_len) {
 
     } while (n == -1 && errno == EINTR);
 
-    // handle receive error
-    if (n == -1) {
+    // handle receive error, and treat peer hang-up as failure rather than an empty payload
+    if (n <= 0) {
 
+        *fd = -1;
+        return -1;
+
+    }
+
+    // refuse a message whose control data was cut short, the descriptor cannot be trusted
+    if (msg.msg_flags & MSG_CTRUNC) {
+
+        *fd = -1;
         return -1;
 
     }
@@ -61,7 +72,7 @@ int receive_fd(int sock, int *fd, void *payload, size_t payload_len) {
     memcpy(fd, CMSG_DATA(cmsg), sizeof(int));
 
 
-    return 0;
+    return (int) n;
 
 }
 

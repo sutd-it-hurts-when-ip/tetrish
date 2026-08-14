@@ -5,6 +5,8 @@ __pycache__/
 .vscode/
 archive/
 bin/
+certs/*.key
+certs/*.srl
 desktop.ini
 tests/unit/bin
 tests/integration/bin

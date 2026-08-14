@@ -2,7 +2,9 @@
 -Iincludes/game
 -Iincludes/game/common
 -Iincludes/game/tetrisu
+-Iincludes/game/libhtttp
 -Iincludes/game/libtetrisbrain
+-Iincludes/game/libtetrissh
 -Iincludes/shell
 -Iincludes/shell/libs
 -Wall

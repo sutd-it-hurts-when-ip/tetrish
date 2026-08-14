@@ -24,7 +24,8 @@ uint32_t rand_next(uint32_t *state)
     return x;
 }
 
-static void refill_bag(tb_game_t *g)
+// not static: tb_game_init in board.c seeds the opening bag through this.
+void refill_bag(tb_game_t *g)
 {
     // Rebuild piece queue with new random order of pieces
     // TB_BAG_SIZE = 14, creates 2 new 7-bags (2 copies of each piece type) & shuffle later (1-7, exclude 0 (garbage) and 8)

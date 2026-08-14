@@ -4,6 +4,7 @@
 
 extern const tb_cell_t *get_piece_cells(tb_piece_type_t type, int rot);
 extern uint32_t rand_next(uint32_t *state);
+extern void refill_bag(tb_game_t *g);
 
 // ensure game struct empty at the start
 // set a deterministic seed (so we can test same seq. of pieces)
@@ -21,6 +22,12 @@ void tb_game_init(tb_game_t *g, uint32_t seed)
     g->gravity_period = 30;
     g->hold_type = TB_PIECE_NONE;
     g->can_hold = 1;
+
+    // seed the opening bag. the memset above zeroed bag[] and bag_pos, and draw_from_bag only
+    // refills once bag_pos reaches TB_BAG_SIZE, so without this the first 14 draws hand back
+    // TB_PIECE_NONE and no piece spawns. tetrisu hid this by ticking at frame rate, but at a
+    // slower tick it shows up as a long dead board at the start of every game.
+    refill_bag(g);
 }
 
 // build snapshot
